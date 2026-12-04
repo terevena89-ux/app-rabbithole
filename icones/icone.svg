@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Icône de l'appli — style « Affiche + soleil de fond ».
+       Le petit ruban crème (signet) qui pend du haut = ma signature, commune à mes applis. -->
+  <defs>
+    <linearGradient id="degrade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c87c5d"></stop><stop offset="1" stop-color="#ad522c"></stop></linearGradient>
+    <clipPath id="cadre"><rect width="100" height="100" rx="22"></rect></clipPath>
+  </defs>
+  <g clip-path="url(#cadre)">
+    <rect width="100" height="100" fill="url(#degrade)"></rect>
+    <circle cx="64" cy="38" r="40" fill="#d3977e" opacity=".55"></circle>
+    <g transform="translate(-21 -3) scale(1.42)"><g transform="rotate(-6 50 42)"><path d="M34 14h46a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H34a3 3 0 0 1-3-3V17a3 3 0 0 1 3-3z" fill="#26304F"></path><path d="M27 22h46a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3V25a3 3 0 0 1 3-3z" fill="#FFF6E6"></path><path d="M20 30h46a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V33a3 3 0 0 1 3-3z" fill="none" stroke="#65301a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M20 30h46a3 3 0 0 1 3 3v32a3 3 0 0 1-3 3H20a3 3 0 0 1-3-3V33a3 3 0 0 1 3-3z" fill="#FFF6E6"></path><path d="M26 42h30M26 51h36M26 60h20" fill="none" stroke="#65301a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"></path></g></g>
+    <path d="M79 0h12v25l-6-5-6 5z" fill="#000" opacity=".2" transform="translate(1.5 1.5)"></path>
+    <path d="M79 0h12v25l-6-5-6 5z" fill="#FFF6E6"></path>
+  </g>
+</svg>
