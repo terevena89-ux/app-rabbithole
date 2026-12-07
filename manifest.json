@@ -14,7 +14,7 @@
     { "src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "share_target": {
-    "action": "./?partage",
+    "action": "./",
     "method": "GET",
     "params": { "title": "titre", "text": "texte", "url": "lien" }
   }

@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const NOM_APPLI = "app-rabbit-hole";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 // Lecteur de liens de Quoi faire (Apps Script) : un navigateur ne peut pas lire le titre d'une autre page lui-même.
@@ -432,10 +432,12 @@ function validerQuoi() {
   return x;
 }
 
-// Partage Android (manifest « share_target ») : l'appli s'ouvre avec ?partage&titre=…&texte=…&lien=…
+// Partage Android (manifest « share_target ») : l'appli s'ouvre avec ?titre=…&texte=…&lien=…
+// En GET, le navigateur REMPLACE la partie « ?… » de l'adresse d'action par ces champs :
+// un marqueur comme « ?partage » dans l'action disparaît, donc on repère les champs eux-mêmes.
 function lirePartage() {
   const p = new URLSearchParams(location.search);
-  if (!p.has("partage")) return;
+  if (!["partage", "titre", "texte", "lien"].some(k => p.has(k))) return;
   const texte = [p.get("titre"), p.get("texte"), p.get("lien")].filter(Boolean).join(" ");
   history.replaceState(null, "", location.pathname + (MODE_DEMO ? "?demo" : ""));
   const go = () => {

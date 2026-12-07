@@ -1,5 +1,8 @@
 # Journal des nouveautés — Rabbit-hole
 
+## 0.1.1 — 2026-12-07
+- Correction : le partage depuis le menu « Partager » d'Android n'ajoutait rien (l'appli s'ouvrait sans rien faire).
+
 ## 0.1.0 — 2026-12-04
 Première version.
 - Accueil : champ d'ajout (une ligne = un ajout, coller plusieurs liens d'un coup), boîte avec compteur, jauge et record, blocs réglables (piles et sujets, sources à vider, derniers ajouts, au hasard).
