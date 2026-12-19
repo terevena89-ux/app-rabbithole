@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.1";
+const VERSION = "0.1.2";
 const NOM_APPLI = "app-rabbit-hole";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 // Lecteur de liens de Quoi faire (Apps Script) : un navigateur ne peut pas lire le titre d'une autre page lui-même.
@@ -52,6 +52,7 @@ const COLONNES = {
 };
 let R = {
   theme: "auto", animations: "completes", son: true, vibration: true, modeTri: "cartes", onglet: "accueil",
+  confirmerJeter: false, dateCarte: "relatif", toucher: "fiche",
   bibVue: "tableau", colonnes: ["titre", "tags", "pile", "ajout"],
   blocs: Object.keys(BLOCS).map(id => ({ id, on: true }))
 };
@@ -894,7 +895,7 @@ const carteTri = (x, dessous) => `<div class="carte${dessous ? " dessous" : ""}"
   ${x.quoi ? `<p class="quoi">${esc(x.quoi)}</p>` : ""}${x.note ? `<p class="note">${esc(x.note)}</p>` : ""}
   ${x.lien ? `<a href="${esc(x.lien)}" target="_blank" rel="noopener">${ic("ouvrir")}<span>${esc(x.site || x.lien)}</span></a>` : ""}
   ${x.tags.length ? `<div class="puces">${x.tags.map(t => `<span class="puce">${esc(t.replace("/", " › "))}</span>`).join("")}</div>` : ""}
-  <div class="carte-bas"><span>Ajouté ${ilYa(x.ajout)}</span><span>← jeter · garder →</span></div></div>`;
+  <div class="carte-bas"><span>${R.dateCarte === "non" ? "" : "Ajouté " + (R.dateCarte === "date" ? "le " + dateCourte(x.ajout) : ilYa(x.ajout))}</span><span>← jeter · garder →</span></div></div>`;
 
 function glisser(c, id) {
   if (!c) return;
@@ -922,6 +923,7 @@ function envoyer(c, sens, id) {
 }
 function jeterTri(id) {
   const x = E.get(id); if (!x) return;
+  if (R.confirmerJeter && !confirm(`Jeter « ${x.titre || "(sans titre)"} » ?`)) return rendreTri();   // la carte revient
   const avant = structuredClone(x);
   deciderTri(avant, changerEtat(x, "jete"));
 }
@@ -991,43 +993,11 @@ function majPages() {
 }
 const chev = () => ic("chevron", "ic chevron");
 const inter = (a, k, on, extra = "") => `<button class="inter" role="switch" aria-checked="${on}" data-a="${a}" data-k="${k}" ${extra}></button>`;
-const segR = (k, val, opts) => `<div class="seg">${opts.map(([v, n]) => `<button data-a="reg-seg" data-k="${k}" data-val="${v}" aria-pressed="${val === v}">${n}</button>`).join("")}</div>`;
 const rangeePage = (p, nom, val) => `<button class="rangee" data-a="page" data-p="${p}"><span>${nom}</span><span class="valeur">${val ?? ""}</span>${chev()}</button>`;
 
 const PAGES = {
-  reglages: ["Réglages", () => {
-    const [cls, sy] = etatSynchro();
-    return `<div class="groupe-titre">Affichage</div><div class="groupe">
-      ${rangeePage("theme", "Thème", { auto: "Auto", clair: "Clair", sombre: "Sombre" }[R.theme])}
-      <div class="rangee"><span>Animations</span>${segR("animations", R.animations, [["completes", "Complètes"], ["simples", "Simples"]])}</div>
-      <div class="rangee"><span>Son en fin de tri</span>${inter("bascule", "son", R.son)}</div>
-      <div class="rangee"><span>Vibration</span>${inter("bascule", "vibration", R.vibration)}</div>
-      ${rangeePage("accueil", "Blocs de l'accueil", R.blocs.filter(b => b.on).length)}</div>
-    <div class="groupe-titre">Boîte et tri</div><div class="groupe">
-      <div class="rangee"><span>Mode de tri</span>${segR("modeTri", R.modeTri, [["cartes", "Cartes"], ["liste", "Liste"]])}</div>
-      <div class="rangee"><span>Taille de la boîte</span><input class="nombre" type="number" min="5" max="9999" inputmode="numeric" data-cfg="limite" value="${C.limite}"></div>
-      <div class="rangee"><span>Trier dès qu'elle est pleine</span>${inter("bascule", "triForce", C.triForce)}</div>
-      <div class="rangee"><span>Demander « c'est quoi ? »</span>${inter("bascule", "demanderQuoi", C.demanderQuoi)}</div>
-      <div class="rangee"><span>Titre auto des liens</span>${inter("bascule", "titreAuto", C.titreAuto)}</div></div>
-    <div class="groupe-titre">Rangement</div><div class="groupe">
-      ${rangeePage("piles", "Piles", C.piles.length)}${rangeePage("tags", "Tags", C.tags.length)}${rangeePage("sources", "Sources à vider", C.sources.length)}</div>
-    <div class="groupe-titre">Bibliothèque</div><div class="groupe">
-      <div class="rangee"><span>Vue</span>${segR("bibVue", R.bibVue, [["tuiles", "Tuiles"], ["sections", "Sections"], ["tableau", "Tableau"]])}</div>
-      ${rangeePage("colonnes", "Colonnes du tableau", R.colonnes.length)}</div>
-    <div class="groupe-titre">Excel</div><div class="groupe">
-      <div class="rangee"><span>Onglets</span>${segR("excelPar", C.excelPar, [["pile", "Par pile"], ["tag", "Par tag"]])}</div>
-      <div class="rangee rangee-boutons"><button class="btn" data-a="export">Exporter</button><button class="btn" data-a="import">Importer</button></div></div>
-    <div class="groupe-titre">Autres</div><div class="groupe">
-      <button class="rangee" data-a="export-texte"><span>Exporter en texte</span>${ic("telecharger", "ic chevron")}</button>
-      <button class="rangee" data-a="import-insta"><span>Importer les enregistrés Instagram</span>${chev()}</button>
-      <button class="rangee" data-a="notes"><span>Notes</span>${chev()}</button></div>
-    <div class="groupe-titre">Compte</div><div class="groupe">
-      <div class="rangee"><span>${esc(compteInfo)}</span></div>
-      <div class="rangee"><span>Synchro</span><span class="synchro ${cls}" data-synchro><i></i><span>${sy}</span></span></div>
-      <div class="rangee"><span>Version</span><span class="valeur">${VERSION}</span></div>
-      ${MODE_DEMO ? "" : `<button class="rangee rangee-danger" data-a="deconnexion"><span>Se déconnecter</span></button>`}</div>`;
-  }],
-  theme: ["Thème", () => `<div class="groupe">${[["auto", "Auto"], ["clair", "Clair"], ["sombre", "Sombre"]].map(([v, n]) => `<button class="rangee" data-a="theme" data-val="${v}" aria-pressed="${R.theme === v}"><span>${n}</span>${ic("coche", "ic coche")}</button>`).join("")}</div>`],
+  // Rempli par reglages-communs.js (même ordre dans toutes mes applis), voir dessinerReglages
+  reglages: ["Réglages", () => `<div id="reglages-communs"></div>`, el => dessinerReglages(el.querySelector("#reglages-communs"))],
   accueil: ["Blocs de l'accueil", () => `<div class="groupe" data-triable="blocs">${R.blocs.map(b => `<div class="rangee triable" data-id="${b.id}"><span class="poignee">${ic("poignee")}</span><span>${BLOCS[b.id]}</span>${inter("bloc", b.id, b.on)}</div>`).join("")}</div>`, el => triableSur(el, "blocs", ordre => { changerReglage("blocs", ordre.map(id => R.blocs.find(b => b.id === id))); dessiner(); })],
   colonnes: ["Colonnes du tableau", () => {
     const ordre = [...R.colonnes, ...Object.keys(COLONNES).filter(c => !R.colonnes.includes(c))];
@@ -1058,6 +1028,64 @@ const PAGES = {
 };
 function ouvrirPageNommee(p) { const [titre, rendu, apres] = PAGES[p]; ouvrirPage(titre, rendu, apres); }
 function triableSur(el, nom, auLacher) { const c = el.querySelector(`[data-triable="${nom}"]`); if (c) rendreTriable(c, ".triable", auLacher); }
+
+// Réglages : écran commun (reglages-communs.js) ; ses sous-écrans passent par la pile retour de l'appli
+const blocSynchro = document.createElement("div");
+blocSynchro.className = "rangee";
+blocSynchro.innerHTML = `<span>Synchro</span><span class="synchro" data-synchro><i></i><span></span></span>`;
+ReglagesCommuns.init({
+  appli: NOM_APPLI, nom: "Rabbit-hole", version: VERSION,
+  classes: { titre: "groupe-titre", groupe: "groupe", ligne: "rangee", valeur: "valeur", segments: "seg",
+    boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "bi", corps: "plein-corps", panneau: "" },
+  icone: nom => nom === "chevron" ? chev() : "",
+  theme: { lire: () => R.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
+  notes: () => NotesIdees.ouvrir(C.idees, t => sauverConfig({ idees: t })),
+  excel: { exporter, importer: () => choisirFichier(".xlsx", importer) },
+  compte: { info: () => compteInfo, synchro: blocSynchro,
+    deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); while (pileRetour.length) { pileRetour.pop()(); } } },
+  reinit: { cles: ["rabbit-hole-reglages"] },
+  apres: () => majSynchro(),
+  garde: {
+    ouvrir: quitter => { const j = { actif: true }; empiler(() => { j.actif = false; quitter(); }); return j; },
+    fermer: j => { if (j.actif) { j.actif = false; depiler(); } }
+  }
+});
+const reg = (k, apres = dessiner) => ({ lire: () => R[k], changer: v => { changerReglage(k, v); apres(); } });
+const cfgR = k => ({ lire: () => C[k], changer: v => sauverConfig({ [k]: v }) });
+const page = (p, nom, val) => ({ nom, valeur: String(val ?? ""), ouvrir: () => ouvrirPageNommee(p) });
+function dessinerReglages(zone) {
+  ReglagesCommuns.dessiner(zone, {
+    avant: [
+      { titre: "Boîte et tri", lignes: [
+        { nom: "Mode de tri", choix: [["cartes", "Cartes"], ["liste", "Liste"]], ...reg("modeTri") },
+        { nom: "Taille de la boîte", nombre: { min: 5, max: 9999 }, lire: () => C.limite, changer: v => { sauverConfig({ limite: v }); dessiner(); } },
+        { nom: "Trier dès qu'elle est pleine", interrupteur: true, ...cfgR("triForce") },
+        { nom: "Demander « c'est quoi ? »", interrupteur: true, ...cfgR("demanderQuoi") },
+        { nom: "Titre auto des liens", interrupteur: true, ...cfgR("titreAuto") },
+        { nom: "Confirmer avant de jeter", interrupteur: true, ...reg("confirmerJeter", () => {}) },
+        { nom: "Date d'ajout", choix: [["relatif", "Il y a"], ["date", "Date"], ["non", "Non"]], ...reg("dateCarte", () => {}) },
+        { nom: "Toucher un lien", choix: [["fiche", "Fiche"], ["lien", "Ouvre"]], ...reg("toucher", () => {}) }
+      ] },
+      { titre: "Rangement", lignes: [page("piles", "Piles", C.piles.length), page("tags", "Tags", C.tags.length), page("sources", "Sources à vider", C.sources.length)] },
+      { titre: "Bibliothèque", lignes: [
+        { nom: "Vue", choix: [["tuiles", "Tuiles"], ["sections", "Sections"], ["tableau", "Tableau"]], ...reg("bibVue") },
+        page("colonnes", "Colonnes du tableau", R.colonnes.length)
+      ] }
+    ],
+    affichage: [
+      { nom: "Animations", choix: [["completes", "Complètes"], ["simples", "Simples"]],
+        ...reg("animations", () => document.documentElement.classList.toggle("anim-simples", R.animations === "simples")) },
+      { nom: "Son en fin de tri", interrupteur: true, ...reg("son", () => {}) },
+      navigator.vibrate ? { nom: "Vibration", interrupteur: true, ...reg("vibration", () => {}) } : null,
+      page("accueil", "Blocs de l'accueil", R.blocs.filter(b => b.on).length)
+    ],
+    donnees: [
+      { nom: "Onglets Excel", choix: [["pile", "Par pile"], ["tag", "Par tag"]], ...cfgR("excelPar") },
+      { nom: "Exporter en texte", ouvrir: exporterTexte },
+      { nom: "Importer Instagram", ouvrir: () => choisirFichier(".json,.html,application/json,text/html", importerInsta) }
+    ]
+  });
+}
 
 // Glisser-déposer qui suit le doigt (modèle : rendreTriable de Stuff to go)
 function rendreTriable(conteneur, selecteur, auLacher) {
@@ -1186,7 +1214,8 @@ async function exporter() {
       { header: "Rythme (jours)", key: "rythme", width: 10 }, { header: "Vidé le", key: "vide", width: 11 }, { header: "Id", key: "id", width: 14 }],
       C.sources.map(s => ({ ...s, rythme: s.rythme || "", vide: dateExcel(s.vide) }))).getColumn("vide").numFmt = "dd/mm/yyyy";
     await telechargerClasseur(cl, NOM_APPLI);
-  } catch (e) { console.error(e); toast("Export impossible : " + e.message); }
+    return true;
+  } catch (e) { console.error(e); toast("Export impossible : " + e.message); return false; }
 }
 
 function valeurCellule(v) {
@@ -1354,7 +1383,11 @@ document.addEventListener("click", e => {
     case "fermer": return depiler();
     case "reglages": return ouvrirPageNommee("reglages");
     case "page": return ouvrirPageNommee(d.p);
-    case "fiche": return ouvrirFiche(d.id);
+    case "fiche": {   // réglage « Toucher un lien : Ouvre » : le lien s'ouvre directement
+      const x = E.get(d.id);
+      if (R.toucher === "lien" && x?.lien) return void open(x.lien, "_blank", "noopener");
+      return ouvrirFiche(d.id);
+    }
     case "sujet": return ouvrirSujet(d.id);
     case "trier": return ouvrirTri();
     case "hasard": hasardId = null; return dessiner();
@@ -1411,7 +1444,7 @@ document.addEventListener("click", e => {
         ...(x.etat !== "jete" ? [["jeter", "Jeter"]] : []), ["supprimer", "Supprimer définitivement", "danger"]]);
     case "modifier": return ouvrirForm(couche.id);
     case "remettre": return changerAvecAnnuler(x, "boite", "Remis dans la boîte");
-    case "jeter": return changerAvecAnnuler(x, "jete", "Jeté");
+    case "jeter": if (R.confirmerJeter && !confirm("Jeter cet élément ?")) return; return changerAvecAnnuler(x, "jete", "Jeté");
     case "recuperer": return changerAvecAnnuler(x, "boite", "Remis dans la boîte");
     case "supprimer": { const avant = structuredClone(x); depiler(); supprimerEl(x.id); return toast("Élément supprimé", "Annuler", () => enregistrer(avant)); }
     case "etoiles": x.etoiles = x.etoiles === +d.n ? +d.n - 1 : +d.n; enregistrer(x); return rafraichirFiche();
@@ -1469,18 +1502,6 @@ document.addEventListener("click", e => {
     case "annuler-tri": return annulerTri();
     case "mode-tri": changerReglage("modeTri", R.modeTri === "cartes" ? "liste" : "cartes"); return rendreTri();
 
-    // Réglages
-    case "theme": changerReglage("theme", d.val); window.appliquerTheme(d.val); return majPages();
-    case "reg-seg":
-      if (d.k === "excelPar") sauverConfig({ excelPar: d.val });
-      else {
-        changerReglage(d.k, d.val);
-        if (d.k === "animations") document.documentElement.classList.toggle("anim-simples", d.val === "simples");
-      }
-      majPages(); return dessiner();
-    case "bascule":
-      if (d.k in R && typeof R[d.k] === "boolean") changerReglage(d.k, !R[d.k]); else sauverConfig({ [d.k]: !C[d.k] });
-      return majPages();
     case "bloc": changerReglage("blocs", R.blocs.map(b => b.id === d.k ? { ...b, on: !b.on } : b)); majPages(); return dessiner();
     case "colonne": changerReglage("colonnes", R.colonnes.includes(d.k) ? R.colonnes.filter(k => k !== d.k) : [...R.colonnes, d.k]); majPages(); return dessiner();
     case "pile-icone": { const piles = structuredClone(C.piles), p = piles.find(q => q.id === d.id); p.icone = ICONES_PILE[(ICONES_PILE.indexOf(p.icone) + 1) % ICONES_PILE.length]; sauverConfig({ piles }); majPages(); return dessiner(); }
@@ -1494,12 +1515,6 @@ document.addEventListener("click", e => {
       sauverConfig({ sources: C.sources.filter((s, i) => i !== +d.i) }); majPages(); dessiner();
       return toast("Source supprimée", "Annuler", () => { sauverConfig({ sources: avant }); majPages(); dessiner(); });
     }
-    case "export": return exporter();
-    case "import": return choisirFichier(".xlsx", importer);
-    case "export-texte": return exporterTexte();
-    case "import-insta": return choisirFichier(".json,.html,application/json,text/html", importerInsta);
-    case "notes": return NotesIdees.ouvrir(C.idees, t => sauverConfig({ idees: t }));
-    case "deconnexion": if (auth) signOut(auth); while (pileRetour.length) { pileRetour.pop()(); } return;
   }
 });
 
@@ -1535,7 +1550,6 @@ document.addEventListener("change", e => {
   const t = e.target, d = t.dataset;
   if (d.filtre) { B.filtres[d.filtre] = t.value; return dessiner(); }
   if (d.dateAjout) { const x = E.get(d.dateAjout); if (x && isoOk(t.value)) { x.ajout = t.value; enregistrer(x); } return; }
-  if (d.cfg === "limite") { const n = Math.round(Number(t.value)); if (n >= 1) sauverConfig({ limite: n }); return dessiner(); }
   if (d.pile) {
     const piles = structuredClone(C.piles), p = piles.find(q => q.id === d.pile);
     if (d.k === "nom") { if (!t.value.trim()) return majPages(); p.nom = t.value.trim(); } else p.limite = Math.max(0, Math.round(Number(t.value) || 0));

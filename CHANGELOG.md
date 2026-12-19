@@ -1,5 +1,11 @@
 # Journal des nouveautés — Rabbit-hole
 
+## 0.1.2 — 2026-12-18
+- Réglages dans l’ordre commun à toutes mes applis : Boîte et tri, Rangement, Bibliothèque, puis Affichage › Données › Compte › À propos.
+- Boîte et tri : confirmer avant de jeter (au tri et depuis la fiche), date d’ajout sur les cartes de tri (« il y a… », date ou rien), toucher un élément qui a un lien l’ouvre directement (au choix).
+- Données : Excel, export texte, import Instagram et rappel de sauvegarde (Jamais / 2 sem. / 1 mois) réunis.
+- À propos : version, Nouveautés (ce journal), Réinitialiser cet appareil.
+
 ## 0.1.1 — 2026-12-07
 - Correction : le partage depuis le menu « Partager » d'Android n'ajoutait rien (l'appli s'ouvrait sans rien faire).
 
