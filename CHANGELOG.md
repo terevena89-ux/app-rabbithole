@@ -1,5 +1,8 @@
 # Journal des nouveautés — Rabbit-hole
 
+## 0.1.3 — 2026-12-23
+- Corrigé : tags, piles, sources, sujets et notes pouvaient être remplacés s’ils étaient modifiés avant d’être reçus. L’appli attend maintenant de les avoir.
+
 ## 0.1.2 — 2026-12-18
 - Réglages dans l’ordre commun à toutes mes applis : Boîte et tri, Rangement, Bibliothèque, puis Affichage › Données › Compte › À propos.
 - Boîte et tri : confirmer avant de jeter (au tri et depuis la fiche), date d’ajout sur les cartes de tri (« il y a… », date ou rien), toucher un élément qui a un lien l’ouvre directement (au choix).

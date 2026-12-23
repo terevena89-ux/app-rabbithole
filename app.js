@@ -14,7 +14,7 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { chargerExcelJS, ajouterFeuille, telechargerClasseur, lireClasseur } from "./excel-style.js";
 
-const VERSION = "0.1.2";
+const VERSION = "0.1.3";
 const NOM_APPLI = "app-rabbit-hole";
 const MODE_DEMO = new URLSearchParams(location.search).has("demo");
 // Lecteur de liens de Quoi faire (Apps Script) : un navigateur ne peut pas lire le titre d'une autre page lui-même.
@@ -186,7 +186,15 @@ function supprimerEl(id) {
   else deleteDoc(doc(refElements, id)).catch(erreurEcriture);
   dessiner();
 }
+// Réglages reçus ? Avant, C = valeurs par défaut : enregistrer une liste (tags, piles, sujets…) remplacerait la vraie
+let configRecue = false;
+function peutEcrire() {
+  if (MODE_DEMO || configRecue) return true;
+  toast(navigator.onLine ? "Chargement : réessaie dans un instant" : "Hors ligne : attends le réseau pour modifier");
+  return false;
+}
 function sauverConfig(champs) {
+  if (!peutEcrire()) return;
   Object.assign(C, champs);
   if (MODE_DEMO) sauverDemo();
   else setDoc(refDonnees, champs, { merge: true }).catch(erreurEcriture);
@@ -226,9 +234,16 @@ function demarrerFirebase() {
       dessiner();
       if (couche?.type === "fiche") rafraichirFiche();
     });
-    onSnapshot(refDonnees, snap => {
+    // metadata : sans elle, « absent du cache » puis « absent du serveur » ne donne qu'un appel (configRecue resterait faux)
+    let configTexte = null;
+    onSnapshot(refDonnees, { includeMetadataChanges: true }, snap => {
+      if (snap.exists() || !snap.metadata.fromCache) configRecue = true;
       // 1re ouverture : on enregistre les réglages par défaut (sinon les dates « vidé le » bougeraient chaque jour)
       if (!snap.exists() && !snap.metadata.fromCache) setDoc(refDonnees, normConfig()).catch(erreurEcriture);
+      // simple accusé de réception : ne pas redessiner (un champ en cours de saisie perdrait le clavier)
+      const texte = JSON.stringify(snap.data() || null);
+      if (configLue && texte === configTexte) return;
+      configTexte = texte;
       C = normConfig(snap.exists() ? snap.data() : {});
       NotesIdees.maj(C.idees);
       configLue = true; peutEtrePret();
@@ -847,6 +862,7 @@ function creerSujet(nom) {
   nom = nom.trim(); if (!nom) return null;
   const deja = C.sujets.find(s => simple(s.nom) === simple(nom));
   if (deja) return deja;
+  if (!peutEcrire()) return null;
   const s = { id: nouvelId(), nom, fiche: "", cree: aujIso() };
   sauverConfig({ sujets: [...C.sujets, s] });
   return s;
@@ -1039,7 +1055,7 @@ ReglagesCommuns.init({
     boutons: "rangee rangee-boutons", bouton: "btn", tete: "plein-tete", teteTitre: "", retour: "bi", corps: "plein-corps", panneau: "" },
   icone: nom => nom === "chevron" ? chev() : "",
   theme: { lire: () => R.theme, changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
-  notes: () => NotesIdees.ouvrir(C.idees, t => sauverConfig({ idees: t })),
+  notes: () => { if (peutEcrire()) NotesIdees.ouvrir(C.idees, t => sauverConfig({ idees: t })); },
   excel: { exporter, importer: () => choisirFichier(".xlsx", importer) },
   compte: { info: () => compteInfo, synchro: blocSynchro,
     deconnecter: MODE_DEMO ? null : () => { if (auth) signOut(auth); while (pileRetour.length) { pileRetour.pop()(); } } },
@@ -1132,6 +1148,7 @@ function rendreTriable(conteneur, selecteur, auLacher) {
 // --- Changements de structure (piles, tags, sources) ---
 function supprimerPile(id) {
   if (C.piles.length === 1) return toast("Il faut au moins une pile");
+  if (!peutEcrire()) return;
   const p = PILE(id), i = C.piles.indexOf(p), l = tous().filter(x => x.etat === id), avants = l.map(x => structuredClone(x));
   l.forEach(x => changerEtat(x, "boite"));
   if (l.length) enregistrerPlusieurs(l);
@@ -1145,7 +1162,7 @@ function supprimerPile(id) {
 function renommerTag(i, nouveau) {
   nouveau = nouveau.replace(/\//g, "-").trim();
   const ancien = C.tags[i].nom;
-  if (!nouveau || nouveau === ancien) return majPages();
+  if (!nouveau || nouveau === ancien || !peutEcrire()) return majPages();
   if (C.tags.some(t => t.nom === nouveau)) { toast("Ce tag existe déjà"); return majPages(); }
   const tags = structuredClone(C.tags); tags[i].nom = nouveau;
   const l = tous().filter(x => x.tags.some(t => racine(t) === ancien));
@@ -1154,6 +1171,7 @@ function renommerTag(i, nouveau) {
   majPages();
 }
 function retirerTag(i, j) {
+  if (!peutEcrire()) return;
   // Sous-tag retiré : les éléments gardent le tag principal. Tag principal retiré : il disparaît des éléments.
   const avantTags = structuredClone(C.tags), t = C.tags[i];
   const cible = j === undefined ? null : t.nom + "/" + t.sous[j];
@@ -1240,6 +1258,7 @@ function lignesDe(cl, nom) {
   return lignes;
 }
 async function importer(fichier) {
+  if (!peutEcrire()) return;
   try {
     const cl = await lireClasseur(fichier);
     const g = (o, h) => o[simple(h)] || "";
@@ -1526,6 +1545,7 @@ document.addEventListener("submit", e => {
   if (!v) return;
   if (f.id === "form-sujet") { creerSujet(v); return dessiner(); }
   const k = f.dataset.form;
+  if (k && !peutEcrire()) return;
   if (k === "pile") sauverConfig({ piles: [...C.piles, { id: nouvelId(), nom: v, icone: "fiches", limite: 0, ligne: false, fait: false }] });
   if (k === "tag") { const nom = v.replace(/\//g, "-"); if (C.tags.some(t => t.nom === nom)) return toast("Ce tag existe déjà"); sauverConfig({ tags: [...C.tags, { nom, sous: [] }] }); }
   if (k === "sous") { const tags = structuredClone(C.tags), t = tags[+f.dataset.i], s = v.replace(/\//g, "-"); if (!t.sous.includes(s)) t.sous.push(s); sauverConfig({ tags }); }
